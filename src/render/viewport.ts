@@ -12,8 +12,19 @@ export const DEFAULT_SCALE = 0.8;
 
 export const clampScale = (s: number): number => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
 
+/** Returns a viewport whose centre displays `(worldX, worldY)` (defaults to the origin). */
+export function centeredOn(
+  width: number,
+  height: number,
+  worldX: number,
+  worldY: number,
+  scale = DEFAULT_SCALE,
+): Viewport {
+  return { ox: width / 2 - worldX * scale, oy: height / 2 + worldY * scale, scale };
+}
+
 export function centered(width: number, height: number, scale = DEFAULT_SCALE): Viewport {
-  return { ox: width / 2, oy: height / 2, scale };
+  return centeredOn(width, height, 0, 0, scale);
 }
 
 export function pan(vp: Viewport, dx: number, dy: number): Viewport {
@@ -27,8 +38,19 @@ export function zoomAt(vp: Viewport, mx: number, my: number, factor: number): Vi
   return { scale, ox: mx + (vp.ox - mx) * k, oy: my + (vp.oy - my) * k };
 }
 
+/** World (cm, +Y up) → screen (CSS px, +Y down). */
 export function toScreen(vp: Viewport, x: number, y: number): { x: number; y: number } {
   return { x: vp.ox + x * vp.scale, y: vp.oy - y * vp.scale };
+}
+
+/** Screen (CSS px relative to the canvas) → world (cm). Exact inverse of `toScreen`. */
+export function toWorld(vp: Viewport, sx: number, sy: number): { x: number; y: number } {
+  return { x: (sx - vp.ox) / vp.scale, y: (vp.oy - sy) / vp.scale };
+}
+
+/** Converts a distance in screen pixels to centimetres at the current zoom (for hit tolerances). */
+export function pxToCm(vp: Viewport, px: number): number {
+  return px / vp.scale;
 }
 
 const GRID_STEPS_CM = [1, 5, 10, 50, 100, 500, 1000, 5000] as const;

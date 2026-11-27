@@ -1,5 +1,12 @@
 import type { Firestore } from 'firebase/firestore';
-import { deserializePlan, hasContent, planStats, serializePlan } from '@/core/serialization';
+import { APP_VERSION } from '@/config/app';
+import {
+  PLAN_SCHEMA_VERSION,
+  deserializePlan,
+  hasContent,
+  planStats,
+  serializePlan,
+} from '@/core/serialization';
 import type { Plan } from '@/core/plan';
 import { getFirebaseApp } from '@/platform/firebase';
 import {
@@ -34,6 +41,20 @@ function mapError(error: unknown): StorageError {
   return new StorageError(ERROR_MAP[code] ?? 'unknown', error);
 }
 
+/** Converts either a numeric epoch ms or a Firestore Timestamp into epoch ms. */
+function toEpochMs(raw: unknown, fallback: number): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (
+    typeof raw === 'object' &&
+    raw !== null &&
+    'toMillis' in raw &&
+    typeof (raw as { toMillis: unknown }).toMillis === 'function'
+  ) {
+    return (raw as { toMillis: () => number }).toMillis();
+  }
+  return fallback;
+}
+
 export class FirestorePlanRepository implements PlanRepository {
   private context: Promise<FirestoreContext> | null = null;
 
@@ -46,12 +67,12 @@ export class FirestorePlanRepository implements PlanRepository {
 
       let db: Firestore;
       try {
-        // Attempt persistent local cache for offline work
+        // Attempt persistent local cache for offline work on web & Capacitor WebViews.
         db = mod.initializeFirestore(app, {
           localCache: mod.persistentLocalCache(),
         });
       } catch {
-        // Already initialized or persistent cache not supported in environment
+        // Already initialized or persistent cache not supported in environment.
         db = mod.getFirestore(app);
       }
 
@@ -70,24 +91,25 @@ export class FirestorePlanRepository implements PlanRepository {
 
       return snapshot.docs.map((docSnap) => {
         const data = docSnap.data();
-        const savedAtRaw = data['savedAt'];
-        const savedAt =
-          typeof savedAtRaw === 'number'
-            ? savedAtRaw
-            : savedAtRaw?.toMillis?.() ?? Date.now();
-
+        const savedAt = toEpochMs(data['savedAt'], Date.now());
         const stats = data['stats'] as Record<string, unknown> | undefined;
 
         return {
           id: docSnap.id,
           name: typeof data['name'] === 'string' ? data['name'] : null,
           savedAt,
+          createdAt: data['createdAt'] !== undefined ? toEpochMs(data['createdAt'], savedAt) : savedAt,
+          updatedAt: data['updatedAt'] !== undefined ? toEpochMs(data['updatedAt'], savedAt) : savedAt,
+          schemaVersion:
+            typeof data['schemaVersion'] === 'number' ? data['schemaVersion'] : undefined,
           pending: docSnap.metadata.hasPendingWrites,
           wallCount: typeof stats?.['wallCount'] === 'number' ? stats['wallCount'] : 0,
           openingCount:
             typeof stats?.['openingCount'] === 'number' ? stats['openingCount'] : 0,
           wallLengthCm:
             typeof stats?.['wallLengthCm'] === 'number' ? stats['wallLengthCm'] : 0,
+          textCount: typeof stats?.['textCount'] === 'number' ? stats['textCount'] : 0,
+          noteCount: typeof stats?.['noteCount'] === 'number' ? stats['noteCount'] : 0,
         };
       });
     } catch (e) {
@@ -133,27 +155,28 @@ export class FirestorePlanRepository implements PlanRepository {
       const serialized = serializePlan(plan);
       const cleanName = name ? name.trim() : null;
 
+      // Top-level version & timestamp metadata supports scalable server queries and migrations.
+      const basePayload = {
+        name: cleanName,
+        savedAt: now,
+        updatedAt: now,
+        schemaVersion: PLAN_SCHEMA_VERSION,
+        appVersion: APP_VERSION,
+        stats,
+        plan: serialized,
+      };
+
       let finalId: string;
       if (planId) {
         const docRef = mod.doc(db, 'users', userId, 'plans', planId);
-        await mod.setDoc(
-          docRef,
-          {
-            name: cleanName,
-            savedAt: now,
-            stats,
-            plan: serialized,
-          },
-          { merge: true },
-        );
+        // Merge preserves `createdAt` from the initial document creation.
+        await mod.setDoc(docRef, basePayload, { merge: true });
         finalId = planId;
       } else {
         const plansRef = mod.collection(db, 'users', userId, 'plans');
         const docRef = await mod.addDoc(plansRef, {
-          name: cleanName,
-          savedAt: now,
-          stats,
-          plan: serialized,
+          ...basePayload,
+          createdAt: now,
         });
         finalId = docRef.id;
       }
@@ -162,6 +185,9 @@ export class FirestorePlanRepository implements PlanRepository {
         id: finalId,
         name: cleanName,
         savedAt: now,
+        updatedAt: now,
+        createdAt: planId ? undefined : now,
+        schemaVersion: PLAN_SCHEMA_VERSION,
         pending: true,
         ...stats,
       };

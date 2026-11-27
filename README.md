@@ -8,13 +8,17 @@
 ## ✨ المميزات الرئيسية · Key Features
 
 - **الدقة الهندسية (Engineering Precision)**: رسم الحوائط بالسنتيمتر مع دعم الأرقام العشرية (مثل `125.5` أو `125.25`).
-- **إضافة الفتحات المباشرة (Doors & Windows)**: رسم الأبواب (مع أقواس الفتح الهندسية) والشبابيك مباشرة على المسار، واستكمال الرسم من نهايتها.
-- **تصدير DXF احترافي (AutoCAD DXF Export)**: ملفات DXF متوافقة مع AutoCAD وRevit بطبقات منفصلة (`WALL` للحوائط، `DOOR` للأبواب، `WINDOW` للشبابيك) ومقاسات مكتوبة وأقواس هندسية.
-- **حفظ سحابي وسجل مخططات (Cloud Save & History)**: حفظ المخططات السحابية عبر Firebase Firestore مع تاريخ ووقت الحفظ وإحصائيات الحوائط والفتحات.
-- **إمكانية التحديث أو حفظ كنسخة (Update Existing or Save As New)**: عند العمل على مخطط سابق، يمكنك تحديث المخطط الأصلي أو حفظه كنسخة جديدة.
-- **وضع الزائر (Guest Mode)**: استخدام فوري وسريع للأداة دون الحاجة لتسجيل حساب، مع إمكانية الترقية وحفظ المخططات لاحقاً.
-- **ثنائي اللغة بالكامل (Bilingual AR / EN)**: واجهة عربية أصيلة (RTL) مع إمكانية التبديل الفوري للإنجليزية (LTR).
-- **تصميم متجاوب بالكامل مع الموبايل (Mobile-First & Touch Ready)**: تجربة استخدام مريحة على الهواتف والأجهزة اللوحية (الوضع الرأسي والأفقي) مع دعم اللمس، السحب، والتقريب بإصبعين (Pinch to zoom).
+- **نقل القلم لأي نقطة (Adjustable Start / Pen Point)**: إكمال الرسم من أي زاوية موجودة (التقاط تلقائي للزوايا)، أو أي نقطة على اللوحة (تقريب لأقرب 1 سم)، أو بإدخال إحداثيات `(X, Y)` دون بدء صفحة جديدة.
+- **الأبواب والشبابيك والارتفاعات وعكس الباب (Doors, Windows, Heights & 4-Way Mirror)**:
+  - إدخال العرض (إجباري)، الارتفاع (اختياري)، وارتفاع الجلسة للشبابيك (`Sill Height`).
+  - عكس فتح الباب في 4 اتجاهات (`Start / End` × `Left / Right`) مع معاينة حية مطابقة لاتجاه الحائط، وإمكانية تعديل أي باب أو شباك بالضغط عليه لاحقاً.
+- **النصوص والقائمة السريعة (Text Labels & Quick Presets)**: إضافة نصوص عربية وإنجليزية في أي مكان على المخطط يدوياً أو من قائمة شائعة جاهزة (`باب / Door`، `شباك / Window`، `غرفة نوم / Bedroom`، `مطبخ / Kitchen`، ...).
+- **ملاحظات الموقع بالضغط المطوّل (Long-Press Site Notes)**: الضغط المطوّل في أي مكان (أو كليك يمين / زر الملاحظات) لإضافة ملاحظات طويلة تُحفظ كدبابيس مرقّمة (`#1`, `#2`, …) تفتح للقراءة والتعديل بالضغط عليها، مع فهرس للانتقال السريع لأي ملاحظة.
+- **تصدير DXF و JSON احترافي (AutoCAD DXF & JSON v2 Export)**: ملفات DXF متوافقة مع AutoCAD وLibreCAD وRevit بطبقات منفصلة (`WALL`, `DOOR`, `WINDOW`, `TEXT`, `NOTE`) مع ترميز النصوص العربية (`\U+XXXX` + جدول `STYLE`) وأقواس فتح معكوسة بدقة.
+- **حفظ سحابي وسجل مخططات (Cloud Save & History)**: حفظ المخططات عبر Firebase Firestore (مع التحديث التلقائي للمخططات القديمة v1 → v2) وعرض إحصائيات الحوائط والفتحات والنصوص والملاحظات.
+- **وضع الزائر الكامل (Full Guest Mode)**: استخدام فوري لجميع أدوات الرسم والتعديل والتصدير دون تسجيل حساب (باستثناء الحفظ السحابي والسجل).
+- **ثنائي اللغة بالكامل + دليل استخدام مدمج (Bilingual AR / EN + In-App Guide)**: واجهة عربية أصيلة (RTL) مع تبديل فوري للإنجليزية (LTR)، وزر **«طريقة الاستخدام / How to use»** داخل اللوحة الجانبية.
+- **جاهز للموبايل (Mobile-First, Android & iOS Ready)**: تجربة لمس سلسة (السحب، التكبير بإصبعين، الضغط المطوّل، استجابة الاهتزاز) متوافقة مع الهواتف والأجهزة اللوحية، ومهيأة لبناء تطبيقات Android وiOS عبر Capacitor.
 
 ---
 
@@ -24,9 +28,9 @@
 - **Language**: TypeScript 6 (Strict Mode)
 - **Bundler**: Vite 8
 - **Canvas Engine**: HTML5 Canvas 2D (Pure TypeScript)
-- **Backend & Auth**: Firebase Auth (Google Provider) & Firestore
-- **Testing**: Vitest (51 automated tests)
-- **Mobile Bridge (Upcoming)**: Capacitor for Android / Google Play Store
+- **Backend & Auth**: Firebase Auth (Google Provider) & Firestore (`schema v2`)
+- **Testing**: Vitest (85 automated tests across 13 suites)
+- **Mobile Bridge (Upcoming)**: Capacitor for Android (Google Play) & iOS (App Store)
 
 ---
 
@@ -47,7 +51,8 @@
    ```bash
    npm run dev
    ```
-   افتح المتصفح على: `http://localhost:5173`
+   افتح المتصفح على: `http://localhost:5173`  
+   *(لاختبار التطبيق على الهاتف عبر نفس شبكة Wi-Fi: `npm run dev -- --host`)*
 
 3. **فحص الأنواع البرمجية (Type Check)**:
    ```bash
@@ -59,14 +64,14 @@
    npm test
    ```
 
-5. **بناء النسخة النهائية (Build Production)**:
+5. **بناء النسخة النهائية والمعاينة (Build & Preview Production)**:
    ```bash
    npm run build
+   npm run preview
    ```
 
 ---
 
 ## 📄 التوثيق المعماري · Documentation
 
-للاطلاع على تفاصيل البنية الهندسية وشرح كل ملف، راجع ملف [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md).
-
+للاطلاع على تفاصيل البنية الهندسية، قواعد البيانات (Firestore Rules)، وشرح كل ملف، راجع ملف [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md).

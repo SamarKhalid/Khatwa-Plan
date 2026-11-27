@@ -19,10 +19,12 @@
   let dialog: HTMLDialogElement;
   let loading = $state(false);
   let deletingId = $state<string | null>(null);
+  let confirmingId = $state<string | null>(null);
   let plans = $state<SavedPlanMeta[]>([]);
 
   $effect(() => {
     if (open && userId) {
+      confirmingId = null;
       if (!dialog.open) dialog.showModal();
       void loadPlans();
     } else if (dialog.open) {
@@ -63,10 +65,8 @@
     }
   }
 
-  async function handleDelete(item: SavedPlanMeta) {
-    const title = item.name || $t('history.unnamed');
-    if (!confirm($t('history.deleteConfirm', { name: title }))) return;
-
+  async function confirmDelete(item: SavedPlanMeta) {
+    confirmingId = null;
     deletingId = item.id;
     try {
       await planRepository.remove(userId, item.id);
@@ -106,25 +106,49 @@
               <div class="badges">
                 <span class="badge">{$t('history.walls', { n: item.wallCount })}</span>
                 <span class="badge">{$t('history.openings', { n: item.openingCount })}</span>
+                {#if item.textCount > 0}
+                  <span class="badge">{$t('history.texts', { n: item.textCount })}</span>
+                {/if}
+                {#if item.noteCount > 0}
+                  <span class="badge">{$t('history.notes', { n: item.noteCount })}</span>
+                {/if}
                 <span class="badge">{$t('history.length', { n: item.wallLengthCm })}</span>
               </div>
             </div>
             <div class="actions">
-              <button
-                type="button"
-                class="open-btn"
-                onclick={() => void handleOpen(item)}
-              >
-                {$t('history.open')}
-              </button>
-              <button
-                type="button"
-                class="delete-btn"
-                disabled={deletingId === item.id}
-                onclick={() => void handleDelete(item)}
-              >
-                {$t('history.delete')}
-              </button>
+              {#if confirmingId === item.id}
+                <button
+                  type="button"
+                  class="delete-confirm-btn"
+                  disabled={deletingId === item.id}
+                  onclick={() => void confirmDelete(item)}
+                >
+                  {$t('history.delete')}
+                </button>
+                <button
+                  type="button"
+                  class="cancel-btn"
+                  onclick={() => (confirmingId = null)}
+                >
+                  {$t('editor.dialog.cancel')}
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  class="open-btn"
+                  onclick={() => void handleOpen(item)}
+                >
+                  {$t('history.open')}
+                </button>
+                <button
+                  type="button"
+                  class="delete-btn"
+                  disabled={deletingId === item.id}
+                  onclick={() => (confirmingId = item.id)}
+                >
+                  {$t('history.delete')}
+                </button>
+              {/if}
             </div>
           </li>
         {/each}
@@ -259,6 +283,23 @@
     font-size: 13px;
     min-height: 38px;
   }
+  .delete-confirm-btn {
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 38px;
+  }
+  .cancel-btn {
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: #edf1ed;
+    color: var(--ink);
+    font-size: 13px;
+    min-height: 38px;
+  }
 
   @media (max-width: 480px) {
     dialog {
@@ -277,7 +318,9 @@
       padding-top: 8px;
     }
     .open-btn,
-    .delete-btn {
+    .delete-btn,
+    .delete-confirm-btn,
+    .cancel-btn {
       flex: 1;
       text-align: center;
       min-height: 42px;

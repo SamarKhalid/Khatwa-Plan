@@ -6,8 +6,14 @@ export interface SavedPlanMeta extends PlanStats {
   id: string;
   /** Optional user-given title. `null` = show the date instead. */
   name: string | null;
-  /** Epoch milliseconds when the user pressed Save. */
+  /** Epoch milliseconds when the user last saved (kept for backward compatibility & sorting). */
   savedAt: number;
+  /** Epoch milliseconds when the plan was first created (may match `savedAt` on older docs). */
+  createdAt?: number;
+  /** Epoch milliseconds when the plan was last updated. */
+  updatedAt?: number;
+  /** Schema version of the stored `plan` payload (helps future server/client migrations). */
+  schemaVersion?: number;
   /** Written locally but not yet confirmed by the server (offline). */
   pending: boolean;
 }
@@ -42,4 +48,3 @@ export interface PlanRepository {
   save(userId: string, plan: Plan, name?: string | null, planId?: string | null): Promise<SavedPlanMeta>;
   remove(userId: string, id: string): Promise<void>;
 }
-
