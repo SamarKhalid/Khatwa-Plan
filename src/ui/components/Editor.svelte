@@ -230,6 +230,14 @@
     noteRequest = { mode: 'add', x: p.x, y: p.y };
   }
 
+  function handleMoveAnnotation(id: string, x: number, y: number) {
+    const ann = plan.annotations.find((a) => a.id === id);
+    if (!ann) return;
+    if (editor.updateAnnotation(id, { x, y })) {
+      toast.show(ann.kind === 'text' ? 'editor.toast.textMoved' : 'editor.toast.noteMoved');
+    }
+  }
+
   // ---------------------------------------------------------------- cloud save & export
 
   function handleSaveClick() {
@@ -361,6 +369,7 @@
       {selectedId}
       ontap={handleCanvasTap}
       onlongpress={handleCanvasLongPress}
+      onmoveannotation={handleMoveAnnotation}
     >
       <ModeBanner
         mode={$toolMode}

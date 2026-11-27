@@ -19,9 +19,11 @@
 
 <script lang="ts">
   import type { ToolMode } from '@/app/tool-mode';
+  import { hitTest, roundToCm } from '@/core/hit-test';
   import type { Plan } from '@/core/plan';
   import type { Snippet } from 'svelte';
   import { t } from '@/i18n';
+  import { hapticTap } from '@/platform/haptics';
   import {
     LABEL_HALF_HEIGHT_PX,
     NOTE_PIN_RADIUS_PX,
@@ -48,6 +50,7 @@
     selectedId = null,
     ontap,
     onlongpress,
+    onmoveannotation,
     children,
   }: {
     plan: Plan;
@@ -55,6 +58,8 @@
     selectedId?: string | null;
     ontap?: (info: CanvasPointerInfo) => void;
     onlongpress?: (info: CanvasPointerInfo) => void;
+    /** Called once when the user finishes dragging a text label or note pin to a new position. */
+    onmoveannotation?: (id: string, x: number, y: number) => void;
     /** Overlays rendered on top of the canvas (e.g. the placement-mode banner). */
     children?: Snippet;
   } = $props();
@@ -66,6 +71,10 @@
   let size = $state({ w: 0, h: 0 });
   let vp = $state<Viewport>({ ox: 0, oy: 0, scale: DEFAULT_SCALE });
   let sized = false;
+
+  /** Live position while dragging a text label or note pin (committed on release). */
+  let drag = $state<{ id: string; grabOffset: Point; x: number; y: number } | null>(null);
+  let hoveringDraggable = $state(false);
 
   const gridCm = $derived(gridStepCm(vp.scale));
 
@@ -88,7 +97,7 @@
     return () => observer.disconnect();
   });
 
-  // Redraw whenever the plan, viewport, size, mode, selection or language changes.
+  // Redraw whenever the plan, viewport, size, mode, selection, drag, or language changes.
   $effect(() => {
     if (size.w === 0) return;
     const ctx = canvas.getContext('2d');
@@ -98,8 +107,9 @@
     renderPlan(ctx, size.w, size.h, vp, {
       plan,
       labels: { door: $t('editor.door'), window: $t('editor.window'), sill: $t('editor.sill') },
-      selectedId,
+      selectedId: drag?.id ?? selectedId,
       showSnapPoints: mode === 'place-pen',
+      dragOverride: drag ? { id: drag.id, x: drag.x, y: drag.y } : null,
     });
   });
 
@@ -120,11 +130,56 @@
     };
   }
 
+  function findDraggableAnnotation(sx: number, sy: number) {
+    if (mode !== 'navigate') return null;
+    const info = pointerInfo(sx, sy);
+    const hit = hitTest(plan, info.world, {
+      tolerance: info.toleranceCm,
+      measureText: info.measureText,
+    });
+    if (hit?.kind !== 'annotation') return null;
+    const ann = plan.annotations.find((a) => a.id === hit.id);
+    return ann ? { ann, info } : null;
+  }
+
   const gestures = new GestureRecognizer({
     onTap: (x, y) => ontap?.(pointerInfo(x, y)),
     onLongPress: (x, y) => onlongpress?.(pointerInfo(x, y)),
     onPan: (dx, dy) => (vp = pan(vp, dx, dy)),
     onPinch: (cx, cy, factor) => (vp = zoomAt(vp, cx, cy, factor)),
+    onDragStart: (x, y) => {
+      const found = findDraggableAnnotation(x, y);
+      if (!found) return false;
+      const { ann, info } = found;
+      // Preserve grab offset so the label/pin never jumps its center under the finger.
+      drag = {
+        id: ann.id,
+        grabOffset: { x: ann.x - info.world.x, y: ann.y - info.world.y },
+        x: ann.x,
+        y: ann.y,
+      };
+      hapticTap(10);
+      return true;
+    },
+    onDragMove: (x, y) => {
+      if (!drag) return;
+      const world = toWorld(vp, x, y);
+      drag = { ...drag, x: world.x + drag.grabOffset.x, y: world.y + drag.grabOffset.y };
+    },
+    onDragEnd: (x, y) => {
+      if (!drag) return;
+      const world = toWorld(vp, x, y);
+      const finalPos = roundToCm({
+        x: world.x + drag.grabOffset.x,
+        y: world.y + drag.grabOffset.y,
+      });
+      const id = drag.id;
+      drag = null;
+      onmoveannotation?.(id, finalPos.x, finalPos.y);
+    },
+    onDragCancel: () => {
+      drag = null;
+    },
   });
 
   $effect(() => () => gestures.reset());
@@ -139,7 +194,7 @@
 
   function onPointerDown(e: PointerEvent) {
     lastPointerType = e.pointerType;
-    // Only the primary mouse button pans/taps; right-click is handled by `oncontextmenu`.
+    // Only the primary mouse button pans/taps/drags; right-click is handled by `oncontextmenu`.
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     const p = local(e);
@@ -149,6 +204,10 @@
   function onPointerMove(e: PointerEvent) {
     const p = local(e);
     gestures.move(e.pointerId, p.x, p.y);
+    // Desktop cursor hint when hovering over a movable text label or note pin.
+    if (e.pointerType === 'mouse' && e.buttons === 0 && !drag) {
+      hoveringDraggable = Boolean(findDraggableAnnotation(p.x, p.y));
+    }
   }
 
   function onPointerUp(e: PointerEvent) {
@@ -157,6 +216,10 @@
 
   function onPointerCancel(e: PointerEvent) {
     gestures.cancel(e.pointerId);
+  }
+
+  function onPointerLeave() {
+    hoveringDraggable = false;
   }
 
   /**
@@ -198,11 +261,14 @@
   <canvas
     bind:this={canvas}
     class:placing={mode !== 'navigate'}
+    class:draggable={mode === 'navigate' && hoveringDraggable && !drag}
+    class:dragging={Boolean(drag)}
     aria-label={$t('editor.canvas.label')}
     onpointerdown={onPointerDown}
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
     onpointercancel={onPointerCancel}
+    onpointerleave={onPointerLeave}
     oncontextmenu={onContextMenu}
   ></canvas>
   <button type="button" class="home" onclick={() => goHome()}>⌖ {$t('editor.home')}</button>
@@ -228,8 +294,12 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  canvas:active {
+  canvas:active,
+  canvas.dragging {
     cursor: grabbing;
+  }
+  canvas.draggable {
+    cursor: move;
   }
   canvas.placing {
     cursor: crosshair;

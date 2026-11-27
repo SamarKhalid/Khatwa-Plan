@@ -228,7 +228,7 @@ function logEntryOf(v: unknown): LogEntry {
       const action = v['action'];
       if (
         (annotation === 'text' || annotation === 'note') &&
-        (action === 'add' || action === 'edit' || action === 'remove')
+        (action === 'add' || action === 'edit' || action === 'move' || action === 'remove')
       ) {
         return { kind: 'annotation', annotation, action };
       }

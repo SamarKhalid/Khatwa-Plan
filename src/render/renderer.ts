@@ -20,10 +20,12 @@ export interface RenderLabels {
 export interface RenderScene {
   plan: Plan;
   labels: RenderLabels;
-  /** Id of the opening/annotation to highlight (the one being edited), if any. */
+  /** Id of the opening/annotation to highlight (the one being edited or dragged), if any. */
   selectedId: string | null;
   /** Highlight every corner the pen can snap to ("move pen" mode). */
   showSnapPoints: boolean;
+  /** Live position override while dragging an annotation (keeps Undo history untouched until drop). */
+  dragOverride?: { id: string; x: number; y: number } | null;
 }
 
 const FONT_STACK = "system-ui, -apple-system, 'Segoe UI', Roboto, Tahoma, 'Noto Sans Arabic', sans-serif";
@@ -293,7 +295,9 @@ export function renderPlan(
   vp: Viewport,
   scene: RenderScene,
 ): void {
-  const { plan, labels, selectedId } = scene;
+  const { plan, labels, selectedId, dragOverride } = scene;
+  const resolveAnnotation = (a: Annotation): Annotation =>
+    dragOverride && a.id === dragOverride.id ? { ...a, x: dragOverride.x, y: dragOverride.y } : a;
 
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = COLORS.paper;
@@ -304,11 +308,11 @@ export function renderPlan(
   for (const o of plan.openings) drawOpening(ctx, vp, o, labels, o.id === selectedId);
 
   for (const a of plan.annotations) {
-    if (a.kind === 'text') drawTextLabel(ctx, vp, a, a.id === selectedId);
+    if (a.kind === 'text') drawTextLabel(ctx, vp, resolveAnnotation(a), a.id === selectedId);
   }
   let noteIndex = 0;
   for (const a of plan.annotations) {
-    if (a.kind === 'note') drawNotePin(ctx, vp, a, ++noteIndex, a.id === selectedId);
+    if (a.kind === 'note') drawNotePin(ctx, vp, resolveAnnotation(a), ++noteIndex, a.id === selectedId);
   }
 
   if (scene.showSnapPoints) drawSnapPoints(ctx, vp, plan);

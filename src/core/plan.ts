@@ -102,7 +102,7 @@ export type LogEntry =
   | { kind: 'opening'; type: OpeningType; width: number }
   | { kind: 'jump'; x: number; y: number }
   | { kind: 'edit-opening'; type: OpeningType }
-  | { kind: 'annotation'; annotation: AnnotationKind; action: 'add' | 'edit' | 'remove' };
+  | { kind: 'annotation'; annotation: AnnotationKind; action: 'add' | 'edit' | 'move' | 'remove' };
 
 export interface Plan {
   started: boolean;
@@ -374,12 +374,13 @@ export function updateAnnotation(plan: Plan, id: string, patch: AnnotationPatch)
   if (!isValidAnnotationText(next.kind, next.text) || !isFinitePoint(next.x, next.y)) return plan;
   if (next.text === current.text && next.x === current.x && next.y === current.y) return plan;
 
+  const action = next.text === current.text ? 'move' : 'edit';
   const annotations = plan.annotations.slice();
   annotations[index] = next;
   return {
     ...plan,
     annotations,
-    log: [...plan.log, { kind: 'annotation', annotation: next.kind, action: 'edit' }],
+    log: [...plan.log, { kind: 'annotation', annotation: next.kind, action }],
   };
 }
 

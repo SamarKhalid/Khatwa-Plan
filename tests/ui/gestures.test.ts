@@ -109,5 +109,74 @@ describe('GestureRecognizer', () => {
 
     expect(onTap).not.toHaveBeenCalled();
   });
+
+  it('claims item drag instead of panning when onDragStart returns true', () => {
+    const clock = createFakeClock();
+    const onPan = vi.fn();
+    const onTap = vi.fn();
+    const onDragStart = vi.fn(() => true);
+    const onDragMove = vi.fn();
+    const onDragEnd = vi.fn();
+    const g = new GestureRecognizer(
+      { onTap, onLongPress: vi.fn(), onPan, onPinch: vi.fn(), onDragStart, onDragMove, onDragEnd },
+      { timers: clock.timers },
+    );
+
+    g.down(1, 10, 20);
+    g.move(1, 25, 35); // > 8px slop
+    g.move(1, 50, 60);
+    g.up(1);
+
+    expect(onDragStart).toHaveBeenCalledWith(10, 20);
+    expect(onDragMove).toHaveBeenNthCalledWith(1, 25, 35);
+    expect(onDragMove).toHaveBeenNthCalledWith(2, 50, 60);
+    expect(onDragEnd).toHaveBeenCalledWith(50, 60);
+    expect(onPan).not.toHaveBeenCalled();
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it('falls back to panning when onDragStart returns false', () => {
+    const clock = createFakeClock();
+    const onPan = vi.fn();
+    const onDragStart = vi.fn(() => false);
+    const onDragMove = vi.fn();
+    const g = new GestureRecognizer(
+      { onTap: vi.fn(), onLongPress: vi.fn(), onPan, onPinch: vi.fn(), onDragStart, onDragMove },
+      { timers: clock.timers },
+    );
+
+    g.down(1, 0, 0);
+    g.move(1, 20, 0);
+    expect(onDragStart).toHaveBeenCalledWith(0, 0);
+    expect(onDragMove).not.toHaveBeenCalled();
+    expect(onPan).toHaveBeenCalledWith(20, 0);
+  });
+
+  it('cancels an active item drag when a second finger starts pinching or pointer cancels', () => {
+    const clock = createFakeClock();
+    const onDragCancel = vi.fn();
+    const onDragEnd = vi.fn();
+    const g = new GestureRecognizer(
+      {
+        onTap: vi.fn(),
+        onLongPress: vi.fn(),
+        onPan: vi.fn(),
+        onPinch: vi.fn(),
+        onDragStart: () => true,
+        onDragMove: vi.fn(),
+        onDragEnd,
+        onDragCancel,
+      },
+      { timers: clock.timers },
+    );
+
+    g.down(1, 0, 0);
+    g.move(1, 20, 0); // now dragging
+    g.down(2, 100, 0); // pinch begins
+    expect(onDragCancel).toHaveBeenCalledTimes(1);
+    g.up(2);
+    g.up(1);
+    expect(onDragEnd).not.toHaveBeenCalled();
+  });
 });
 

@@ -4,14 +4,16 @@
  * It turns raw pointer events into intent:
  *  - TAP        : quick press & release without moving   → select / place things
  *  - LONG PRESS : press & hold without moving            → add a note anywhere
- *  - PAN        : one pointer moves beyond the slop      → move the sheet
+ *  - DRAG       : press on a draggable item + move >slop → reposition text/notes smoothly
+ *  - PAN        : press elsewhere + move > slop          → move the sheet
  *  - PINCH      : two pointers                           → zoom around their midpoint
  *
- * Flow (see the implementation plan for the diagram):
- *   idle ─down→ pending ─move>slop→ panning
- *                      ─2nd pointer→ pinching
- *                      ─held→ long-press fired (release is swallowed)
- *                      ─up→ tap
+ * Flow:
+ *   idle ─down→ pending ─move>slop (item claimed)─▶ dragging ─up→ dragEnd
+ *                      ─move>slop (not claimed)──▶ panning
+ *                      ─2nd pointer──────────────▶ pinching
+ *                      ─held─────────────────────▶ long-press fired (release is swallowed)
+ *                      ─up───────────────────────▶ tap
  */
 
 export interface GestureHandlers {
@@ -20,6 +22,14 @@ export interface GestureHandlers {
   onPan(dx: number, dy: number): void;
   /** `factor` > 1 zooms in; (cx, cy) is the pinch midpoint. */
   onPinch(cx: number, cy: number, factor: number): void;
+  /**
+   * Optional drag hook: called with the touch-down origin `(x, y)` once movement passes `slop`.
+   * Return `true` to handle the gesture as an item drag instead of panning the canvas.
+   */
+  onDragStart?(x: number, y: number): boolean;
+  onDragMove?(x: number, y: number): void;
+  onDragEnd?(x: number, y: number): void;
+  onDragCancel?(): void;
 }
 
 /** Timer functions are injectable so tests can drive time manually. */
@@ -29,14 +39,14 @@ export interface GestureTimers {
 }
 
 export interface GestureOptions {
-  /** Movement (px) tolerated before a press becomes a pan. Fingers are never perfectly still. */
+  /** Movement (px) tolerated before a press becomes a pan/drag. Fingers are never perfectly still. */
   slopPx?: number;
   /** Hold duration (ms) for a long press. 500 ms matches Android & iOS conventions. */
   longPressMs?: number;
   timers?: GestureTimers;
 }
 
-type Mode = 'idle' | 'pending' | 'panning' | 'pinching' | 'consumed';
+type Mode = 'idle' | 'pending' | 'dragging' | 'panning' | 'pinching' | 'consumed';
 
 interface Pt {
   x: number;
@@ -51,7 +61,7 @@ const DEFAULT_TIMERS: GestureTimers = {
 export class GestureRecognizer {
   private readonly pointers = new Map<number, Pt>();
   private mode: Mode = 'idle';
-  /** Where the current press started (for slop & tap position). */
+  /** Where the current press started (for slop, tap & drag hit-testing). */
   private origin: Pt = { x: 0, y: 0 };
   private pinchDistance = 0;
   private timer: unknown = null;
@@ -78,8 +88,9 @@ export class GestureRecognizer {
       this.origin = { x, y };
       this.startLongPressTimer();
     } else if (this.pointers.size === 2) {
-      // A second finger always means zoom: cancel any pending tap/long-press.
+      // A second finger always means zoom: cancel any pending tap/long-press or active item drag.
       this.clearTimer();
+      if (this.mode === 'dragging') this.handlers.onDragCancel?.();
       this.mode = 'pinching';
       this.pinchDistance = this.currentDistance();
     }
@@ -95,10 +106,18 @@ export class GestureRecognizer {
       case 'pending':
         if (Math.hypot(x - this.origin.x, y - this.origin.y) > this.slop) {
           this.clearTimer();
-          this.mode = 'panning';
-          // Apply the whole movement since touch-down so the sheet doesn't "jump".
-          this.handlers.onPan(x - this.origin.x, y - this.origin.y);
+          if (this.handlers.onDragStart?.(this.origin.x, this.origin.y)) {
+            this.mode = 'dragging';
+            this.handlers.onDragMove?.(x, y);
+          } else {
+            this.mode = 'panning';
+            // Apply the whole movement since touch-down so the sheet doesn't "jump".
+            this.handlers.onPan(x - this.origin.x, y - this.origin.y);
+          }
         }
+        break;
+      case 'dragging':
+        this.handlers.onDragMove?.(x, y);
         break;
       case 'panning':
         this.handlers.onPan(x - prev.x, y - prev.y);
@@ -118,20 +137,24 @@ export class GestureRecognizer {
   }
 
   up(id: number): void {
-    if (!this.pointers.has(id)) return;
+    const last = this.pointers.get(id);
+    if (!last) return;
     this.pointers.delete(id);
 
     if (this.mode === 'pending' && this.pointers.size === 0) {
       this.clearTimer();
       this.handlers.onTap(this.origin.x, this.origin.y);
+    } else if (this.mode === 'dragging' && this.pointers.size === 0) {
+      this.handlers.onDragEnd?.(last.x, last.y);
     }
     this.afterRelease();
   }
 
-  /** The OS cancelled the pointer (e.g. a system gesture) — never treat as a tap. */
+  /** The OS cancelled the pointer (e.g. a system gesture) — never treat as tap or committed drag. */
   cancel(id: number): void {
     if (!this.pointers.delete(id)) return;
     this.clearTimer();
+    if (this.mode === 'dragging') this.handlers.onDragCancel?.();
     if (this.mode === 'pending') this.mode = 'consumed';
     this.afterRelease();
   }
@@ -139,6 +162,7 @@ export class GestureRecognizer {
   /** Clears all state (e.g. when the canvas unmounts). */
   reset(): void {
     this.clearTimer();
+    if (this.mode === 'dragging') this.handlers.onDragCancel?.();
     this.pointers.clear();
     this.mode = 'idle';
   }
@@ -178,4 +202,3 @@ export class GestureRecognizer {
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
 }
-

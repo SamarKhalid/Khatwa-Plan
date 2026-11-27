@@ -167,6 +167,11 @@ describe('plan', () => {
     expect(p.annotations[0]?.text).toBe('Dining');
     expect(updateAnnotation(p, 't1', { text: 'Dining' })).toBe(p);
 
+    // Moving only coordinates logs 'move'
+    p = updateAnnotation(p, 't1', { x: 80, y: 90 });
+    expect(p.annotations[0]).toMatchObject({ x: 80, y: 90, text: 'Dining' });
+    expect(p.log.at(-1)).toEqual({ kind: 'annotation', annotation: 'text', action: 'move' });
+
     p = removeAnnotation(p, 'n1');
     expect(p.annotations).toHaveLength(1);
     expect(removeAnnotation(p, 'missing')).toBe(p);

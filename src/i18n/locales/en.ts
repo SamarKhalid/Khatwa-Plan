@@ -74,9 +74,11 @@ export const en = {
   'editor.history.editOpening': 'Updated {type} properties',
   'editor.history.textAdd': 'Added text label',
   'editor.history.textEdit': 'Edited text label',
+  'editor.history.textMove': 'Moved text label',
   'editor.history.textRemove': 'Removed text label',
   'editor.history.noteAdd': 'Added note pin',
   'editor.history.noteEdit': 'Edited note',
+  'editor.history.noteMove': 'Moved note pin',
   'editor.history.noteRemove': 'Removed note',
 
   'help.title': 'How to use Khatwa Plan',
@@ -92,10 +94,10 @@ export const en = {
     'Add doors or windows along the current direction. Enter width (required), optional height, and optional sill height for windows. Choose one of the 4 door swing directions, or tap any existing door or window on the drawing to update it later.',
   'help.text.title': '4. Text labels & quick list',
   'help.text.desc':
-    'Tap "Text", tap anywhere on the plan, and type any Arabic or English label—or pick one tap from the common labels dropdown and chips. Tap any label on the canvas to edit or delete it.',
+    'Tap "Text", tap anywhere on the plan, and type any Arabic or English label—or pick one tap from the common labels dropdown and chips. Drag any label to move it, or tap it to edit or delete.',
   'help.notes.title': '5. Site notes (long-press pins)',
   'help.notes.desc':
-    'Long-press anywhere on the canvas (or right-click on desktop / use the "Note" button) to write long site notes saved as numbered pins. Tap a pin to read, edit, or delete it, or browse all notes from "Notes (n)".',
+    'Long-press anywhere on the canvas (or right-click on desktop / use the "Note" button) to write long site notes saved as numbered pins. Drag a pin to move it, tap to read/edit/delete, or browse all notes from "Notes (n)".',
   'help.canvas.title': '6. Pan, zoom & undo',
   'help.canvas.desc':
     'Drag with one finger to move around, pinch with two fingers (or scroll wheel) to zoom, and tap "Go to (0,0)" to recenter. Every action supports Undo and Redo.',
@@ -220,9 +222,11 @@ export const en = {
   'editor.toast.noDoorToMirror': 'No door drawn yet to flip',
   'editor.toast.textAdded': 'Text added',
   'editor.toast.textUpdated': 'Text updated',
+  'editor.toast.textMoved': 'Text moved',
   'editor.toast.textDeleted': 'Text deleted',
   'editor.toast.noteAdded': 'Note pin saved',
   'editor.toast.noteUpdated': 'Note updated',
+  'editor.toast.noteMoved': 'Note pin moved',
   'editor.toast.noteDeleted': 'Note deleted',
   'editor.toast.dxfExported': 'DXF file exported',
   'editor.toast.jsonExported': 'Data exported',

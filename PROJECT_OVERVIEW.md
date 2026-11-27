@@ -186,8 +186,9 @@ E:\khatwa-plan\
   - `openingShape()` computes both the canvas polyline and the exact counter-clockwise DXF `ARC` angles (`arcStartDeg`, `arcEndDeg`) uniformly across all 4 wall directions.
 - **Touch & Desktop Gestures (`src/ui/gestures.ts`)**:
   - Quick tap (< 8 px movement, < 500 ms) → places an active tool item or selects an existing note/text/opening.
+  - Drag on a text label or note pin → smoothly repositions it (preserving grab offset) and commits a single undoable move on release.
   - Long press (≥ 500 ms hold) or desktop right-click → haptic pulse + opens the Note dialog at that world point.
-  - Single-pointer drag (> 8 px) → pans viewport; two-pointer pinch → `zoomAt` midpoint (`0.15×` to `4.0×`).
+  - Single-pointer drag (> 8 px elsewhere) → pans viewport; two-pointer pinch → `zoomAt` midpoint (`0.15×` to `4.0×`).
 
 ### 4.3 DXF & JSON Exporters
 - **DXF Export**:

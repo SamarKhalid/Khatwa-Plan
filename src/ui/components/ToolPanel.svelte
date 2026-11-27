@@ -57,9 +57,11 @@
         const key = `editor.history.${entry.annotation}${cap}` as
           | 'editor.history.textAdd'
           | 'editor.history.textEdit'
+          | 'editor.history.textMove'
           | 'editor.history.textRemove'
           | 'editor.history.noteAdd'
           | 'editor.history.noteEdit'
+          | 'editor.history.noteMove'
           | 'editor.history.noteRemove';
         return $t(key);
       }
